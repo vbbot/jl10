@@ -44,6 +44,7 @@ import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
+import com.bb10.launcher.sysui.R;
 import com.bb10.launcher.ui.StatusBarView;
 import com.bb10.launcher.ui.Ui;
 
@@ -557,7 +558,7 @@ final class ShadePanel extends FrameLayout {
         final PendingIntent content = n.contentIntent;
         final String pkg = sbn.getPackageName(), key = sbn.getKey();
         r.setOnClickListener(v -> {
-            if (!KeyguardView.openThroughFrame(pkg, content, key) && content != null) send(content);
+            if (content != null) send(content);
             close(true);
         });
         return r;
@@ -632,17 +633,17 @@ final class ShadePanel extends FrameLayout {
             addView(texts, tlp);
 
             int bs = Math.round(0.085f * S), bp = Math.round(0.02f * S);
-            ImageView prev = button(c, com.bb10.launcher.R.drawable.ic_m_prev, bp);
+            ImageView prev = button(c, R.drawable.ic_m_prev, bp);
             prev.setOnClickListener(v -> mc.getTransportControls().skipToPrevious());
             addView(prev, new LayoutParams(bs, bs));
-            playPause = button(c, com.bb10.launcher.R.drawable.ic_m_play, bp);
+            playPause = button(c, R.drawable.ic_m_play, bp);
             playPause.setOnClickListener(v -> {
                 PlaybackState s = mc.getPlaybackState();
                 if (s != null && s.getState() == PlaybackState.STATE_PLAYING) mc.getTransportControls().pause();
                 else mc.getTransportControls().play();
             });
             addView(playPause, new LayoutParams(bs, bs));
-            ImageView next = button(c, com.bb10.launcher.R.drawable.ic_m_next, bp);
+            ImageView next = button(c, R.drawable.ic_m_next, bp);
             next.setOnClickListener(v -> mc.getTransportControls().skipToNext());
             addView(next, new LayoutParams(bs, bs));
 
@@ -650,7 +651,7 @@ final class ShadePanel extends FrameLayout {
             final String pkg = sbn.getPackageName();
             setOnClickListener(v -> {
                 PendingIntent pi = mc.getSessionActivity() != null ? mc.getSessionActivity() : content;
-                if (!KeyguardView.openThroughFrame(pkg, pi, null) && pi != null) send(pi);
+                if (pi != null) send(pi);
                 close(true);
             });
             fallbackArt = sbn.getNotification().getLargeIcon();
@@ -712,7 +713,7 @@ final class ShadePanel extends FrameLayout {
         void updateState() {
             PlaybackState s = mc.getPlaybackState();
             boolean playing = s != null && s.getState() == PlaybackState.STATE_PLAYING;
-            Drawable d = SysUi.res.getDrawable(playing ? com.bb10.launcher.R.drawable.ic_m_pause : com.bb10.launcher.R.drawable.ic_m_play, null).mutate();
+            Drawable d = SysUi.res.getDrawable(playing ? R.drawable.ic_m_pause : R.drawable.ic_m_play, null).mutate();
             d.setTint(Ui.TEXT);
             playPause.setImageDrawable(d);
             updatePosition();

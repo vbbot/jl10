@@ -158,6 +158,43 @@ public class LauncherApp extends Application {
         icons = new IconProvider(this, prefs);
         apps = new AppRepository(this, prefs);
         hub = new HubStore(this, prefs);
+        com.bb10.launcher.ui.StatusBarView.env = new com.bb10.launcher.ui.StatusBarView.Env() {
+            @Override
+            public boolean clock24() { return prefs.bool(Prefs.CLOCK_24, false); }
+
+            @Override
+            public boolean logo() { return prefs.bool(Prefs.BB_LOGO, true); }
+
+            @Override
+            public boolean carrier() { return prefs.bool(Prefs.BB_CARRIER, true); }
+
+            @Override
+            public String imsLabel() {
+                String s = android.provider.Settings.Global.getString(getContentResolver(), "bb10_volte");
+                return s == null ? "" : s;
+            }
+
+            @Override
+            public java.util.List<String> unread() { return hub.unreadPackages(); }
+
+            @Override
+            public android.graphics.drawable.Icon smallIcon(String pkg) { return hub.smallIcon(pkg); }
+
+            @Override
+            public boolean netSpeed() { return prefs.bool(Prefs.NET_SPEED, false); }
+
+            @Override
+            public boolean alarmIcon() { return prefs.bool(Prefs.ALARM_ICON, true); }
+
+            @Override
+            public boolean seconds() { return prefs.bool(Prefs.CLOCK_SECONDS, false); }
+
+            @Override
+            public boolean batteryPercent() { return prefs.bool(Prefs.BATTERY_PERCENT, false); }
+
+            @Override
+            public boolean notificationIcons() { return prefs.bool(Prefs.NOTIF_ICONS, true); }
+        };
         com.bb10.launcher.mail.Mail.INSTANCE.init(this);
         com.bb10.launcher.hub.CallLogHub.start(this);
         com.bb10.launcher.caldav.CalDav.INSTANCE.init(this);

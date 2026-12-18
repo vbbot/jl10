@@ -28,9 +28,7 @@ import android.text.format.DateFormat;
 import android.view.MotionEvent;
 import android.view.View;
 
-import com.bb10.launcher.LauncherApp;
-import com.bb10.launcher.Prefs;
-import com.bb10.launcher.R;
+import com.bb10.launcher.sysui.R;
 
 import java.util.Calendar;
 import java.util.HashMap;
@@ -177,45 +175,42 @@ public class StatusBarView extends View {
 
     public static Env env;
 
-    private static final Env LAUNCHER = new Env() {
+    private static final Env NONE = new Env() {
         @Override
-        public boolean clock24() { return LauncherApp.get().prefs.bool(Prefs.CLOCK_24, false); }
+        public boolean clock24() { return false; }
 
         @Override
-        public boolean logo() { return LauncherApp.get().prefs.bool(Prefs.BB_LOGO, true); }
+        public boolean logo() { return true; }
 
         @Override
-        public boolean carrier() { return LauncherApp.get().prefs.bool(Prefs.BB_CARRIER, true); }
+        public boolean carrier() { return true; }
 
         @Override
-        public String imsLabel() {
-            String s = android.provider.Settings.Global.getString(LauncherApp.get().getContentResolver(), "bb10_volte");
-            return s == null ? "" : s;
-        }
+        public String imsLabel() { return ""; }
 
         @Override
-        public List<String> unread() { return LauncherApp.get().hub.unreadPackages(); }
+        public List<String> unread() { return java.util.Collections.emptyList(); }
 
         @Override
-        public Icon smallIcon(String pkg) { return LauncherApp.get().hub.smallIcon(pkg); }
+        public Icon smallIcon(String pkg) { return null; }
 
         @Override
-        public boolean netSpeed() { return LauncherApp.get().prefs.bool(Prefs.NET_SPEED, false); }
+        public boolean netSpeed() { return false; }
 
         @Override
-        public boolean alarmIcon() { return LauncherApp.get().prefs.bool(Prefs.ALARM_ICON, true); }
+        public boolean alarmIcon() { return true; }
 
         @Override
-        public boolean seconds() { return LauncherApp.get().prefs.bool(Prefs.CLOCK_SECONDS, false); }
+        public boolean seconds() { return false; }
 
         @Override
-        public boolean batteryPercent() { return LauncherApp.get().prefs.bool(Prefs.BATTERY_PERCENT, false); }
+        public boolean batteryPercent() { return false; }
 
         @Override
-        public boolean notificationIcons() { return LauncherApp.get().prefs.bool(Prefs.NOTIF_ICONS, true); }
+        public boolean notificationIcons() { return true; }
     };
 
-    private static Env env() { return env != null ? env : LAUNCHER; }
+    private static Env env() { return env != null ? env : NONE; }
 
     public int solidBg;
     public float darkIntensity;

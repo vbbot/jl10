@@ -71,7 +71,7 @@ public final class SettingsTools {
                 String st = Settings.Global.getString(a.getContentResolver(), "bb10_sysui_status");
                 return st == null || st.isEmpty()
                         ? "Built into System UI"
-                        : st.startsWith(com.bb10.launcher.sysui.SysUiHook.SAFE_STATUS)
+                        : st.startsWith(com.bb10.launcher.sysui.SysUi.SAFE_STATUS)
                         ? "Switched off: System UI kept crashing with it"
                         : st.contains("not available") || st.contains("failed")
                         ? "Active, with problems (see Diagnostics)"

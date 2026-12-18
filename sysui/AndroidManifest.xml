@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- JL10 SystemUI library: shared resources/code linked into SystemUI and the JL10 app. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.bb10.launcher.sysui">
+    <application />
+</manifest>

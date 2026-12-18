@@ -18,7 +18,7 @@ import android.service.notification.StatusBarNotification;
 import android.view.LayoutInflater;
 import android.view.View;
 
-import com.bb10.launcher.R;
+import com.bb10.launcher.sysui.R;
 import com.bb10.launcher.ui.StatusBarView;
 import com.bb10.launcher.ui.Ui;
 
@@ -33,9 +33,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 
-import de.robv.android.xposed.XposedBridge;
-
-final class SysUi {
+public final class SysUi {
+    public static final String SAFE_STATUS = "SAFE: ";
     static final String PKG = "com.bb10.launcher";
     static final String K_SB = "bb10_sb", K_SHADE = "bb10_shade", K_CLOCK24 = "bb10_clock24", K_LOGO = "bb10_logo", K_CARRIER = "bb10_carrier", K_VOLUME = "bb10_volume";
     static final String K_STATUS = "bb10_sysui_status";
@@ -93,12 +92,12 @@ final class SysUi {
         if (sys != null) return;
         Context app = any.getApplicationContext();
         sys = app != null ? app : any;
+        res = sys.getResources();
         try {
-            res = sys.getPackageManager().getResourcesForApplication(PKG);
             Ui.init(wrap(sys));
             note("BB10 font: " + Ui.fontStatus);
         } catch (Throwable t) {
-            note("can't load JL10 resources: " + t);
+            note("can't init BB10 UI: " + t);
         }
         StatusBarView.env = ENV;
         readSettings();
@@ -107,10 +106,9 @@ final class SysUi {
             public void onChange(boolean self) {
                 readSettings();
                 changed();
-                KeyguardHook.update();
             }
         };
-        for (String k : new String[]{K_SB, K_SHADE, K_CLOCK24, K_LOGO, K_CARRIER, K_VOLUME, KeyguardHook.K_KEYGUARD, KeyguardHook.K_AUTO, K_DEBUG, K_NET_SPEED, K_ALARM_ICON, K_SECONDS, K_BRIGHTNESS, K_BATTERY_PCT, K_NOTIF_ICONS, KeyguardView.K_CAMERA,
+        for (String k : new String[]{K_SB, K_SHADE, K_CLOCK24, K_LOGO, K_CARRIER, K_VOLUME, K_DEBUG, K_NET_SPEED, K_ALARM_ICON, K_SECONDS, K_BRIGHTNESS, K_BATTERY_PCT, K_NOTIF_ICONS,
                 K_LOCK_TIMEOUT, K_LOCK_SCALE, K_STATUS_SCALE})
             sys.getContentResolver().registerContentObserver(Settings.Global.getUriFor(k), false, obs);
         IntentFilter f = new IntentFilter(Intent.ACTION_CLOSE_SYSTEM_DIALOGS);
@@ -119,7 +117,6 @@ final class SysUi {
             @Override
             public void onReceive(Context c, Intent i) {
                 ShadePanel.closeIfOpen(false);
-                if (Intent.ACTION_SCREEN_OFF.equals(i.getAction())) KeyguardHook.onScreenOff();
             }
         }, f, Context.RECEIVER_EXPORTED);
         sys.registerReceiver(new BroadcastReceiver() {
@@ -150,7 +147,7 @@ final class SysUi {
             @Override
             public void onReceive(Context c, Intent i) {
                 boolean showing = i.getBooleanExtra("showing", false);
-                SysUiHook.setSplashWhite(showing);
+                Bb10SysUi.setSplashWhite(showing);
                 main.removeCallbacks(splashOver);
                 if (showing) main.postDelayed(splashOver, 10_000);
             }
@@ -175,7 +172,7 @@ final class SysUi {
             }
         }, new IntentFilter("com.bb10.launcher.MEDIA_CLOSED"), SENDER_PERM, null, Context.RECEIVER_EXPORTED);
         new Thread(() -> {
-            Bundle b = SplashHook.callLauncher("media_closed", null);
+            Bundle b = callLauncher("media_closed", null);
             if (b != null) setClosedMedia(b.getStringArray("pkgs"));
         }, "bb10-media-closed").start();
         IntentFilter sf = new IntentFilter(Intent.ACTION_SHUTDOWN);
@@ -212,7 +209,7 @@ final class SysUi {
         new Thread(() -> {
             Bundle b = new Bundle();
             b.putString("pkg", pkg);
-            SplashHook.callLauncher("media_playing", b);
+            callLauncher("media_playing", b);
         }, "bb10-media-back").start();
         return false;
     }
@@ -238,7 +235,7 @@ final class SysUi {
     }
 
     private static final Runnable restoreBar = () -> barAlpha(1f, 200);
-    private static final Runnable splashOver = () -> SysUiHook.setSplashWhite(false);
+    private static final Runnable splashOver = () -> Bb10SysUi.setSplashWhite(false);
 
     private static final Runnable peekOver = () -> setPeekPercent(false);
 
@@ -316,41 +313,15 @@ final class SysUi {
     }
 
     static Context wrap(Context base) {
-        return new ResCtx(base, res);
+        return new android.view.ContextThemeWrapper(base, R.style.Theme_BB10);
     }
 
-    private static final class ResCtx extends ContextWrapper {
-        private final Resources r;
-        private Resources.Theme theme;
-        private LayoutInflater inflater;
-
-        ResCtx(Context base, Resources r) {
-            super(base);
-            this.r = r;
-        }
-
-        @Override
-        public Resources getResources() { return r; }
-
-        @Override
-        public AssetManager getAssets() { return r.getAssets(); }
-
-        @Override
-        public Resources.Theme getTheme() {
-            if (theme == null) {
-                theme = r.newTheme();
-                theme.applyStyle(R.style.Theme_BB10, true);
-            }
-            return theme;
-        }
-
-        @Override
-        public Object getSystemService(String name) {
-            if (LAYOUT_INFLATER_SERVICE.equals(name)) {
-                if (inflater == null) inflater = LayoutInflater.from(getBaseContext()).cloneInContext(this);
-                return inflater;
-            }
-            return super.getSystemService(name);
+    static Bundle callLauncher(String method, Bundle ex) {
+        try (android.content.ContentProviderClient c = sys.getContentResolver()
+                .acquireUnstableContentProviderClient("com.bb10.launcher.hubbridge")) {
+            return c == null ? null : c.call(method, null, ex);
+        } catch (Throwable t) {
+            return null;
         }
     }
 
@@ -569,10 +540,7 @@ final class SysUi {
 
     static void note(String s) {
         if (!logging(s)) return;
-        try {
-            XposedBridge.log("BB10: " + s);
-        } catch (Throwable ignored) {
-        }
+        android.util.Log.i("BB10SysUi", s);
         synchronized (log) {
             log.add(new SimpleDateFormat("HH:mm:ss", Locale.US).format(new Date()) + " " + s);
             while (log.size() > 40) log.remove(0);

@@ -30,7 +30,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import com.bb10.launcher.R;
+import com.bb10.launcher.sysui.R;
 import com.bb10.launcher.ui.RingerGlyph;
 import com.bb10.launcher.ui.Tr;
 import com.bb10.launcher.ui.Ui;

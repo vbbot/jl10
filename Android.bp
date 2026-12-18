@@ -45,6 +45,26 @@ android_library {
     asset_dirs: ["bbui/src/main/assets"],
 }
 
+// jl10-sysui: BB10 status bar / shade / volume / notification UI shared by
+// the SystemUI process and the JL10 app. Resources use the sysui namespace
+// (com.bb10.launcher.sysui) so the app's own R (com.bb10.launcher) is
+// untouched.
+android_library {
+    name: "jl10-sysui",
+    manifest: "sysui/AndroidManifest.xml",
+    min_sdk_version: "30",
+    platform_apis: true,
+    srcs: [
+        "sysui/src/main/java/com/bb10/launcher/sysui/**/*.java",
+        "sysui/src/main/java/com/bb10/launcher/ui/**/*.java",
+    ],
+    resource_dirs: ["app/src/main/res"],
+    asset_dirs: ["app/src/main/assets"],
+    static_libs: [
+        "jl10-bbui",
+    ],
+}
+
 // bbkit: Compose helpers over bb10-ui-kit and bbui.
 android_library {
     name: "jl10-bbkit",
@@ -80,13 +100,13 @@ android_app {
         "app/src/main/java/**/*.kt",
     ],
     resource_dirs: ["app/src/main/res"],
-    asset_dirs: ["app/src/main/assets"],
     java_resource_dirs: ["app/src/main/resources"],
 
     static_libs: [
         "jl10-bb10-ui-kit",
         "jl10-bbkit",
         "jl10-bbui",
+        "jl10-sysui",
         "jl10-android-mail",
         "jl10-android-activation",
         "jl10-okhttp",
