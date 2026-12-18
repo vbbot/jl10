@@ -55,7 +55,8 @@ final class KeyguardView extends FrameLayout {
     private Bracket bracket;
     private String selected;
     private ImageView selectedIcon;
-    private final TextView clock, ampm, date, hint;
+    private final TextView clock, ampm, date, hint, faceHint;
+    private boolean faceShown;
     private final int slop;
     private LinearLayout clockRow;
     private final android.graphics.Rect ink = new android.graphics.Rect();
@@ -173,6 +174,11 @@ final class KeyguardView extends FrameLayout {
         hint.setText("Swipe up to unlock");
         hint.setAlpha(0f);
         bottom.addView(hint, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        faceHint = text(0.032f, false);
+        faceHint.setText(faceMessage());
+        faceHint.setVisibility(GONE);
+        faceHint.setAlpha(0f);
+        bottom.addView(faceHint, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         ImageView cam = new ImageView(c);
         camera = cam;
         cam.setImageDrawable(glyph(R.drawable.ic_camera));
@@ -253,6 +259,7 @@ final class KeyguardView extends FrameLayout {
         content.setTranslationX(0);
         hint.animate().cancel();
         hint.setAlpha(0f);
+        clearFaceIndicator();
         if (!live) {
             live = true;
             bar.start();
@@ -265,6 +272,7 @@ final class KeyguardView extends FrameLayout {
     void onHidden() {
         cancelStockFade();
         setAlpha(1f);
+        clearFaceIndicator();
         icons.clear();
         lastSig = null;
         bedside.dismissNow();
@@ -1952,9 +1960,51 @@ final class KeyguardView extends FrameLayout {
     }
 
     private void showHint() {
+        if (faceShown) return;
         hint.animate().cancel();
         hint.setAlpha(1f);
         hint.animate().alpha(0f).setStartDelay(1800).setDuration(400).start();
+    }
+
+    private String faceMessage() {
+        try {
+            android.content.res.Resources r = getResources();
+            int id = r.getIdentifier("face_unlock_recognizing", "string", "com.android.systemui");
+            if (id != 0) return r.getString(id);
+        } catch (Throwable ignored) {
+        }
+        return "Recognizing face...";
+    }
+
+    void setFaceRecognizing(boolean show) {
+        if (show == faceShown) return;
+        faceShown = show;
+        faceHint.animate().cancel();
+        if (show) {
+            hint.animate().cancel();
+            hint.setAlpha(0f);
+            faceHint.setTranslationY(Math.round(0.014f * S()));
+            faceHint.setAlpha(0f);
+            faceHint.setVisibility(VISIBLE);
+            faceHint.animate().alpha(1f).translationY(0f).setDuration(220)
+                    .setInterpolator(new DecelerateInterpolator(1.5f)).start();
+        } else {
+            faceHint.animate().alpha(0f).translationY(-Math.round(0.012f * S())).setDuration(140)
+                    .setInterpolator(null).withEndAction(() -> {
+                        if (!faceShown) {
+                            faceHint.setVisibility(GONE);
+                            faceHint.setTranslationY(0f);
+                        }
+                    }).start();
+        }
+    }
+
+    private void clearFaceIndicator() {
+        faceShown = false;
+        faceHint.animate().cancel();
+        faceHint.setVisibility(GONE);
+        faceHint.setAlpha(0f);
+        faceHint.setTranslationY(0f);
     }
 
     private void endReveal() {
@@ -1972,6 +2022,7 @@ final class KeyguardView extends FrameLayout {
     void onScreenOff() {
         cancelStockFade();
         setAlpha(1f);
+        clearFaceIndicator();
         if (dissolveAnim != null) dissolveAnim.cancel();
         removeCallbacks(scrollReset);
         removeCallbacks(unlockTimeout);

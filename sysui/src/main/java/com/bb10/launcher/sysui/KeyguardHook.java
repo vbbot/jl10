@@ -37,6 +37,8 @@ public final class KeyguardHook {
     private static final String[] BOUNCER_IDS = {"keyguard_security_container", "keyguard_message_area_container"};
     private static volatile boolean pwCovering;
     private static volatile boolean stockUnlock;
+    private static volatile boolean faceRunning;
+    private static final Runnable faceRefresh = KeyguardHook::refreshFace;
 
     private KeyguardHook() {}
 
@@ -52,6 +54,8 @@ public final class KeyguardHook {
                 resetTyped();
                 runAfterUnlock();
                 stockUnlock = false;
+                faceRunning = false;
+                SysUi.main.removeCallbacks(faceRefresh);
                 SysUi.main.postDelayed(() -> {
                     if (!showing) setGoingAway(false);
                 }, 400);
@@ -100,6 +104,25 @@ public final class KeyguardHook {
 
     public static void setViewManager(Object vm) {
         viewManager = vm;
+    }
+
+    public static void onFaceRunning(boolean running) {
+        if (faceRunning == running) return;
+        faceRunning = running;
+        SysUi.main.removeCallbacks(faceRefresh);
+        SysUi.main.postDelayed(faceRefresh, 100);
+    }
+
+    private static boolean faceShow() {
+        KeyguardView v = view;
+        return faceRunning && on && showing && !occluded && !goingAway
+                && !bouncer && !pwCovering
+                && v != null && v.getVisibility() == View.VISIBLE;
+    }
+
+    private static void refreshFace() {
+        KeyguardView v = view;
+        if (v != null) v.setFaceRecognizing(faceShow());
     }
 
     public static void onViewManagerUpdate(Object vm, boolean primaryBouncerShowing) {
@@ -374,6 +397,7 @@ public final class KeyguardHook {
             v.refresh();
         }
         if (visible && password != null && password.getVisibility() == View.VISIBLE) v.bringToFront();
+        v.setFaceRecognizing(faceShow());
     }
 
     private static void applyPassword(boolean up) {
@@ -751,6 +775,8 @@ public final class KeyguardHook {
     private static String seen = "";
 
     static void onScreenOff() {
+        faceRunning = false;
+        SysUi.main.removeCallbacks(faceRefresh);
         KeyguardView v = view;
         if (v != null) v.onScreenOff();
     }
