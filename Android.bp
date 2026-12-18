@@ -16,6 +16,7 @@ java_library {
 // bb10-ui-kit: Jetpack Compose BB10 design system, CC BY-NC 4.0.
 android_library {
     name: "jl10-bb10-ui-kit",
+    min_sdk_version: "30",
     manifest: "bb10-ui-kit/src/main/AndroidManifest.xml",
     srcs: [
         "bb10-ui-kit/src/main/kotlin/**/*.kt",
@@ -36,6 +37,7 @@ android_library {
 // bbui: legacy BB10 views, Ui helper, fonts.
 android_library {
     name: "jl10-bbui",
+    min_sdk_version: "30",
     manifest: "bbui/src/main/AndroidManifest.xml",
     srcs: [
         "bbui/src/main/java/**/*.java",
@@ -46,6 +48,7 @@ android_library {
 // bbkit: Compose helpers over bb10-ui-kit and bbui.
 android_library {
     name: "jl10-bbkit",
+    min_sdk_version: "30",
     manifest: "bbkit/src/main/AndroidManifest.xml",
     srcs: [
         "bbkit/src/main/kotlin/**/*.kt",
