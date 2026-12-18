@@ -172,7 +172,10 @@ public class LockActivity extends Activity {
         WindowInsetsController ic = getWindow().getInsetsController();
         if (ic != null) {
             ic.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-            ic.hide(WindowInsets.Type.navigationBars());
+            try {
+                ic.hide(WindowInsets.Type.navigationBars());
+            } catch (IllegalStateException ignored) {
+            }
             ic.setSystemBarsAppearance(0, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS);
         }
     }

@@ -311,6 +311,7 @@ public class LauncherActivity extends Activity implements PagerView.Listener, Ap
             needsRebuild = false;
             rebuildPages();
         }
+        barRetry = 0;
         applySystemBars();
         statusBar.start();
         h.removeCallbacks(afterReturn);
@@ -1249,20 +1250,36 @@ public class LauncherActivity extends Activity implements PagerView.Listener, Ap
         if (pager != null && pager.getWidth() > 0) hubSlide(pager.getScrollX());
         else c.setSystemBarsAppearance(0, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
         boolean bb = ownBar();
-        if (bb) {
-            c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-            c.hide(WindowInsets.Type.systemBars());
-            statusBar.setVisibility(View.VISIBLE);
-        } else {
-            c.show(WindowInsets.Type.systemBars());
-            statusBar.setVisibility(View.GONE);
+        try {
+            if (bb) {
+                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                c.hide(WindowInsets.Type.systemBars());
+                statusBar.setVisibility(View.VISIBLE);
+            } else {
+                c.show(WindowInsets.Type.systemBars());
+                statusBar.setVisibility(View.GONE);
+            }
+            if (searchUp) c.hide(WindowInsets.Type.statusBars());
+            barRetry = 0;
+        } catch (IllegalStateException e) {
+            // Android 17 throws when a new insets animation is requested while the
+            // previous one of the same type is still being cancelled (e.g. resuming
+            // from recents right after the search overlay hid the status bar).
+            // Let the cancellation settle, then apply the current state again.
+            if (barRetry < 4) {
+                barRetry++;
+                h.postDelayed(() -> {
+                    if (resumed && !isFinishing() && !isDestroyed()) applySystemBars();
+                }, 80);
+            }
         }
-        if (searchUp) c.hide(WindowInsets.Type.statusBars());
         if (appliedBb == null || appliedBb != bb) {
             appliedBb = bb;
             root.requestApplyInsets();
         }
     }
+
+    private int barRetry;
 
     private Boolean appliedBb;
 
@@ -2743,24 +2760,21 @@ public class LauncherActivity extends Activity implements PagerView.Listener, Ap
     }
 
     private void hideStatusNow(WindowInsetsController c) {
+        // No custom insets animation controller here: its synchronous onCancelled
+        // callback re-entered hide() while Android 17 was cancelling that animation
+        // and threw IllegalStateException (crash on resume, e.g. from recents).
         try {
-            c.controlWindowInsetsAnimation(WindowInsets.Type.statusBars(), 0, new android.view.animation.LinearInterpolator(), null,
-                    new android.view.WindowInsetsAnimationControlListener() {
-                        @Override
-                        public void onReady(android.view.WindowInsetsAnimationController ctl, int types) {
-                            ctl.finish(false);
-                        }
-
-                        @Override
-                        public void onFinished(android.view.WindowInsetsAnimationController ctl) {}
-
-                        @Override
-                        public void onCancelled(android.view.WindowInsetsAnimationController ctl) {
-                            if (searchUp) c.hide(WindowInsets.Type.statusBars());
-                        }
-                    });
-        } catch (Throwable t) {
             c.hide(WindowInsets.Type.statusBars());
+        } catch (IllegalStateException e) {
+            h.postDelayed(() -> {
+                if (!resumed || isFinishing() || isDestroyed() || !searchUp) return;
+                WindowInsetsController cur = getWindow() == null ? null : getWindow().getInsetsController();
+                if (cur == null) return;
+                try {
+                    cur.hide(WindowInsets.Type.statusBars());
+                } catch (Throwable ignored) {
+                }
+            }, 80);
         }
     }
 
