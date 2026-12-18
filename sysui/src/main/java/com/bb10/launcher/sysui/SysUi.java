@@ -106,9 +106,10 @@ public final class SysUi {
             public void onChange(boolean self) {
                 readSettings();
                 changed();
+                KeyguardHook.update();
             }
         };
-        for (String k : new String[]{K_SB, K_SHADE, K_CLOCK24, K_LOGO, K_CARRIER, K_VOLUME, K_DEBUG, K_NET_SPEED, K_ALARM_ICON, K_SECONDS, K_BRIGHTNESS, K_BATTERY_PCT, K_NOTIF_ICONS,
+        for (String k : new String[]{K_SB, K_SHADE, K_CLOCK24, K_LOGO, K_CARRIER, K_VOLUME, KeyguardHook.K_KEYGUARD, KeyguardHook.K_AUTO, K_DEBUG, K_NET_SPEED, K_ALARM_ICON, K_SECONDS, K_BRIGHTNESS, K_BATTERY_PCT, K_NOTIF_ICONS, KeyguardView.K_CAMERA,
                 K_LOCK_TIMEOUT, K_LOCK_SCALE, K_STATUS_SCALE})
             sys.getContentResolver().registerContentObserver(Settings.Global.getUriFor(k), false, obs);
         IntentFilter f = new IntentFilter(Intent.ACTION_CLOSE_SYSTEM_DIALOGS);
@@ -117,6 +118,7 @@ public final class SysUi {
             @Override
             public void onReceive(Context c, Intent i) {
                 ShadePanel.closeIfOpen(false);
+                if (Intent.ACTION_SCREEN_OFF.equals(i.getAction())) KeyguardHook.onScreenOff();
             }
         }, f, Context.RECEIVER_EXPORTED);
         sys.registerReceiver(new BroadcastReceiver() {

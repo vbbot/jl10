@@ -57,6 +57,7 @@ android_library {
     srcs: [
         "sysui/src/main/java/com/bb10/launcher/sysui/**/*.java",
         "sysui/src/main/java/com/bb10/launcher/ui/**/*.java",
+        "sysui/src/main/java/com/bb10/launcher/hub/**/*.java",
     ],
     resource_dirs: ["app/src/main/res"],
     asset_dirs: ["app/src/main/assets"],

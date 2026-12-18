@@ -146,7 +146,7 @@ final class PasswordView extends FrameLayout {
         emergency.setPadding(ep, 0, Math.round(0.028f * S), 0);
         emergency.setBackground(Ui.selectable(0));
         android.widget.ImageView handset = new android.widget.ImageView(c);
-        android.graphics.drawable.Drawable hd = SysUi.res.getDrawable(com.bb10.launcher.R.drawable.ic_phone, null).mutate();
+        android.graphics.drawable.Drawable hd = SysUi.res.getDrawable(R.drawable.ic_phone, null).mutate();
         hd.setTint(0xFFE0201C);
         handset.setImageDrawable(hd);
         int hs = Math.round(0.042f * S);

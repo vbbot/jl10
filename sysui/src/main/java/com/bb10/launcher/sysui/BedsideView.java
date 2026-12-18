@@ -15,7 +15,7 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.animation.DecelerateInterpolator;
 
-import com.bb10.launcher.R;
+import com.bb10.launcher.sysui.R;
 import com.bb10.launcher.ui.Ui;
 
 import java.util.Calendar;

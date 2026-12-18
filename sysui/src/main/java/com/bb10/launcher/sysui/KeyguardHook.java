@@ -13,10 +13,7 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedBridge;
-
-final class KeyguardHook {
+public final class KeyguardHook {
     static final String K_KEYGUARD = "bb10_keyguard";
     static final String K_AUTO = "bb10_pw_auto";
     private static volatile int autoLength;
@@ -42,366 +39,191 @@ final class KeyguardHook {
 
     private KeyguardHook() {}
 
-    static void install(ClassLoader cl) throws Throwable {
-        int n = 0;
+    // ----- native SystemUI call-site entry points -----
 
-        Class<?> ksc = Class.forName("com.android.systemui.statusbar.policy.KeyguardStateControllerImpl", false, cl);
-        n += XposedBridge.hookAllMethods(ksc, "notifyKeyguardState", new XC_MethodHook() {
-            @Override
-            protected void afterHookedMethod(MethodHookParam p) {
-                if (p.args.length < 2 || !(p.args[0] instanceof Boolean)) return;
-                stateController = p.thisObject;
-                boolean s = (Boolean) p.args[0], o = (Boolean) p.args[1];
-                if (s != showing || o != occluded) log("keyguard showing=" + s + " occluded=" + o);
-                showing = s;
-                occluded = o;
-                if (!s) {
-                    resetTyped();
-                    runAfterUnlock();
-                    SysUi.main.postDelayed(() -> {
-                        if (!showing) setGoingAway(false);
-                    }, 400);
-                } else {
-                    SysUi.main.post(() -> setGoingAway(false));
-                }
-                update();
-            }
-        }).size();
-
-        Class<?> vm = Class.forName("com.android.systemui.statusbar.phone.StatusBarKeyguardViewManager", false, cl);
-        n += XposedBridge.hookAllConstructors(vm, new XC_MethodHook() {
-            @Override
-            protected void afterHookedMethod(MethodHookParam p) {
-                viewManager = p.thisObject;
-            }
-        }).size();
-        n += XposedBridge.hookAllMethods(vm, "updateStates", new XC_MethodHook() {
-            @Override
-            protected void afterHookedMethod(MethodHookParam p) {
-                viewManager = p.thisObject;
-                boolean b = bool(p.thisObject, "mLastPrimaryBouncerShowing");
-                if (b != bouncer) {
-                    log("password screen " + (b ? "shown" : "hidden"));
-                    bouncer = b;
-                    if (!b && goingAway && android.os.SystemClock.uptimeMillis() - lockOpenAt < 3000) {
-                        PasswordView pv = password;
-                        long wait = 0;
-                        if (pwCovering && pv != null && pv.slideStartedAt > 0)
-                            wait = Math.max(0, pv.slideStartedAt + PasswordView.SLIDE_MS * 6 / 10 - android.os.SystemClock.uptimeMillis());
-                        SysUi.main.postDelayed(() -> SplashHook.callLauncher("bouncer_gone", null), wait);
-                    }
-                    if (b) {
-                        seen = "";
-                        SysUi.main.postDelayed(KeyguardHook::flushPending, 700);
-                    } else {
-                        resetTyped();
-                        SysUi.main.postDelayed(() -> {
-                            if (showing && !bouncer) cancelAfterUnlock();
-                        }, 500);
-                    }
-                }
-                update();
-            }
-        }).size();
-
-        Class<?> kuac = Class.forName("com.android.systemui.keyguard.KeyguardUnlockAnimationController", false, cl);
-        n += XposedBridge.hookAllConstructors(kuac, new XC_MethodHook() {
-            @Override
-            protected void afterHookedMethod(MethodHookParam p) {
-                unlockAnimation = p.thisObject;
-            }
-        }).size();
-        n += XposedBridge.hookAllConstructors(ksc, new XC_MethodHook() {
-            @Override
-            protected void afterHookedMethod(MethodHookParam p) {
-                stateController = p.thisObject;
-            }
-        }).size();
-
-        Class<?> input = Class.forName("com.android.keyguard.KeyguardAbsKeyInputViewController", false, cl);
-        n += XposedBridge.hookAllMethods(input, "startErrorAnimation", new XC_MethodHook() {
-            @Override
-            protected void afterHookedMethod(MethodHookParam p) {
-                PasswordView pv = password;
-                if (pv != null) SysUi.main.post(pv::shake);
-            }
-        }).size();
-
-        Class<?> pwc = Class.forName("com.android.keyguard.KeyguardPasswordViewController", false, cl);
-        XC_MethodHook grab = new XC_MethodHook() {
-            @Override
-            protected void afterHookedMethod(MethodHookParam p) {
-                passwordController = p.thisObject;
-            }
-        };
-        n += XposedBridge.hookAllMethods(pwc, "onViewAttached", grab).size();
-        n += XposedBridge.hookAllMethods(pwc, "onResume", new XC_MethodHook() {
-            @Override
-            protected void afterHookedMethod(MethodHookParam p) {
-                passwordController = p.thisObject;
-                SysUi.main.postDelayed(KeyguardHook::flushPending, 150);
-            }
-        }).size();
-
+    public static void onKeyguardStateChanged(Object controller, boolean s, boolean o) {
+        stateController = controller;
         try {
-            Class<?> kth = Class.forName("com.android.wm.shell.keyguard.KeyguardTransitionHandler", false, cl);
-            for (Method m : kth.getDeclaredMethods()) {
-                Class<?>[] pt = m.getParameterTypes();
-                if (!m.getName().equals("startAnimation") || pt.length != 5 || pt[0] != android.os.IBinder.class) continue;
-                XposedBridge.hookMethod(m, new XC_MethodHook() {
-                    @Override
-                    protected void beforeHookedMethod(MethodHookParam p) {
-                        try {
-                            Object f = p.args[1].getClass().getMethod("getFlags").invoke(p.args[1]);
-                            if (!(f instanceof Integer) || (((Integer) f) & 0x100) == 0) return;
-                            unlockPlayingAt = android.os.SystemClock.uptimeMillis();
-                            runAfterUnlock();
-                        } catch (Throwable t) {
-                            log("unlock transition: " + t);
-                        }
-                    }
-                });
-                unlockTransitionHooked = true;
-            }
-            for (Method m : kth.getDeclaredMethods()) {
-                Class<?>[] pt = m.getParameterTypes();
-                if (!m.getName().equals("mergeAnimation") || pt.length < 2 || pt[0] != android.os.IBinder.class) continue;
-                XposedBridge.hookMethod(m, new XC_MethodHook() {
-                    @Override
-                    protected void beforeHookedMethod(MethodHookParam p) {
-                        if (android.os.SystemClock.uptimeMillis() - lockOpenAt > 1500 || !unlockPlaying()) return;
-                        try {
-                            Object next = p.args[1];
-                            int type = (Integer) next.getClass().getMethod("getType").invoke(next);
-                            int flags = (Integer) next.getClass().getMethod("getFlags").invoke(next);
-                            if ((flags & (0x100 | 0x800 | 0x1000 | 0x2000)) != 0) return;
-                            if (type != 1 && type != 3) return;
-                            p.setResult(null);
-                        } catch (Throwable t) {
-                            log("unlock merge: " + t);
-                        }
-                    }
-                });
-            }
-        } catch (Throwable t) {
-            log("unlock transition not hooked: " + t);
-        }
-
-        n += XposedBridge.hookAllMethods(ksc, "notifyKeyguardGoingAway", new XC_MethodHook() {
-            @Override
-            protected void afterHookedMethod(MethodHookParam p) {
-                boolean away = p.args.length > 0 && Boolean.TRUE.equals(p.args[0]);
-                PasswordView pv = password;
-                if (away) SysUi.main.post(() -> {
-                    setGoingAway(true);
-                    if (pv != null) SysUi.main.postDelayed(() -> {
-                        if (goingAway && pv.getVisibility() == View.VISIBLE) pv.goingAway(true);
-                    }, 500);
-                    if (!unlockTransitionHooked) runAfterUnlock();
-                });
-                else SysUi.main.postDelayed(() -> {
-                    if (!showing) return;
-                    setGoingAway(false);
-                    if (pv != null) pv.goingAway(false);
+            if (s != showing || o != occluded) log("keyguard showing=" + s + " occluded=" + o);
+            showing = s;
+            occluded = o;
+            if (!s) {
+                resetTyped();
+                runAfterUnlock();
+                SysUi.main.postDelayed(() -> {
+                    if (!showing) setGoingAway(false);
                 }, 400);
+            } else {
+                SysUi.main.post(() -> setGoingAway(false));
             }
-        }).size();
-
-        n += XposedBridge.hookAllMethods(kuac, "setSurfaceBehindAppearAmount", new XC_MethodHook() {
-            @Override
-            protected void beforeHookedMethod(MethodHookParam p) {
-                if (!on || !goingAway || p.args.length == 0 || !(p.args[0] instanceof Float)) return;
-                p.args[0] = 1f;
-                try {
-                    setField(p.thisObject, "surfaceBehindAlpha", 1f);
-                } catch (Throwable ignored) {
-                }
-            }
-        }).size();
-        for (String step : new String[]{"notifyStartSurfaceBehindRemoteAnimation", "playCannedUnlockAnimation",
-                "unlockToLauncherWithInWindowAnimations", "notifyFinishedKeyguardExitAnimation"}) {
-            n += XposedBridge.hookAllMethods(kuac, step, new XC_MethodHook() {
-                @Override
-                protected void beforeHookedMethod(MethodHookParam p) {
-                    if (on) log("unlock step: " + step);
-                }
-            }).size();
+            update();
+        } catch (Throwable t) {
+            log("keyguard state update failed: " + t);
         }
-        n += XposedBridge.hookAllMethods(kuac, "notifyStartSurfaceBehindRemoteAnimation", new XC_MethodHook() {
-            @Override
-            protected void afterHookedMethod(MethodHookParam p) {
-                PasswordView pv = password;
-                if (on && pv != null) SysUi.main.post(() -> {
-                    if (pv.getVisibility() == View.VISIBLE) pv.goingAway(true);
-                });
-            }
-        }).size();
-        n += XposedBridge.hookAllMethods(kuac, "playCannedUnlockAnimation", new XC_MethodHook() {
-            @Override
-            protected void afterHookedMethod(MethodHookParam p) {
-                if (!on || !goingAway) return;
-                Object ctl = p.thisObject;
-                if (pwCovering) SysUi.main.postDelayed(() -> endAnimators(ctl), PasswordView.FADE_MS + 20);
-                else if (android.os.SystemClock.uptimeMillis() - lockOpenAt < 1500) SysUi.main.post(() -> endAnimators(ctl));
-            }
-        }).size();
-        n += XposedBridge.hookAllMethods(kuac, "setWallpaperAppearAmount", new XC_MethodHook() {
-            @Override
-            protected void beforeHookedMethod(MethodHookParam p) {
-                if (on && goingAway && p.args.length > 0 && p.args[0] instanceof Float) p.args[0] = 1f;
-            }
-        }).size();
-        try {
-            Class<?> applier = Class.forName("com.android.systemui.keyguard.ui.binder.KeyguardSurfaceBehindParamsApplier", false, cl);
-            n += XposedBridge.hookAllMethods(applier, "applyToSurfaceBehind", new XC_MethodHook() {
-                @Override
-                protected void beforeHookedMethod(MethodHookParam p) {
-                    if (!on) return;
-                    try {
-                        Object params = getField(p.thisObject, "viewParams");
-                        Object target = params == null ? null : getField(params, "alpha");
-                        if (!(target instanceof Float) || (Float) target < 1f) return;
-                        setField(p.thisObject, "animatedAlpha", 1f);
-                        Object ty = getField(p.thisObject, "animatedTranslationY");
-                        if (ty != null) ty.getClass().getMethod("setValue", float.class).invoke(ty, 0f);
-                    } catch (Throwable ignored) {
-                    }
-                }
-            }).size();
-        } catch (ClassNotFoundException ignored) {
-        }
-
-        try {
-            Class<?> nswc = Class.forName("com.android.systemui.shade.NotificationShadeWindowControllerImpl", false, cl);
-            XC_MethodHook timeout = new XC_MethodHook() {
-                @Override
-                protected void beforeHookedMethod(MethodHookParam p) {
-                    try {
-                        applyLockTimeout(p.thisObject);
-                    } catch (Throwable e) {
-                        if (!timeoutFailed) log("lock screen timeout: " + e);
-                        timeoutFailed = true;
-                    }
-                }
-            };
-            int t = 0;
-            for (Method m : nswc.getDeclaredMethods()) {
-                if (m.getParameterTypes().length != 1 || !(m.getName().equals("apply") || m.getName().equals("applyUserActivityTimeout"))) continue;
-                XposedBridge.hookMethod(m, timeout);
-                t++;
-            }
-            n += t;
-            log("lock screen timeout hooks: " + t);
-        } catch (Throwable e) {
-            log("lock screen timeout not hooked: " + e);
-        }
-
-        Class<?> win = Class.forName("com.android.systemui.shade.NotificationShadeWindowView", false, cl);
-        n += XposedBridge.hookAllMethods(win, "onAttachedToWindow", new XC_MethodHook() {
-            @Override
-            protected void afterHookedMethod(MethodHookParam p) {
-                try {
-                    attach((ViewGroup) p.thisObject);
-                } catch (Throwable t) {
-                    log("lock screen attach failed: " + t);
-                }
-            }
-        }).size();
-
-        XC_MethodHook touch = new XC_MethodHook() {
-            @Override
-            protected void beforeHookedMethod(MethodHookParam p) {
-                if (p.thisObject != shadeWindow) return;
-                View v = view != null && view.getVisibility() == View.VISIBLE ? view
-                        : password != null && password.getVisibility() == View.VISIBLE ? password : null;
-                if (v == null) return;
-                try {
-                    p.setResult(v.dispatchTouchEvent((MotionEvent) p.args[0]));
-                } catch (Throwable t) {
-                    log("lock screen touch failed: " + t);
-                }
-            }
-        };
-        n += hookOn(win, "dispatchTouchEvent", touch, MotionEvent.class);
-        XC_MethodHook keys = new XC_MethodHook() {
-            @Override
-            protected void beforeHookedMethod(MethodHookParam p) {
-                if (p.thisObject != shadeWindow) return;
-                PasswordView pv = password;
-                if (pv != null && pv.getVisibility() == View.VISIBLE) {
-                    try {
-                        if (passwordKey((KeyEvent) p.args[0])) p.setResult(true);
-                    } catch (Throwable t) {
-                        log("password key failed: " + t);
-                    }
-                    return;
-                }
-                KeyguardView v = view;
-                if (v == null || v.getVisibility() != View.VISIBLE) {
-                    if (covering && showing && passwordLock() && typeAhead((KeyEvent) p.args[0])) p.setResult(true);
-                    return;
-                }
-                try {
-                    if (v.handleKey((KeyEvent) p.args[0])) p.setResult(true);
-                } catch (Throwable t) {
-                    log("lock screen key failed: " + t);
-                }
-            }
-        };
-        n += hookOn(win, "dispatchKeyEventPreIme", keys, KeyEvent.class);
-        n += hookOn(win, "dispatchKeyEvent", keys, KeyEvent.class);
-        XC_MethodHook generic = new XC_MethodHook() {
-            @Override
-            protected void beforeHookedMethod(MethodHookParam p) {
-                KeyguardView v = view;
-                if (v == null || p.thisObject != shadeWindow || v.getVisibility() != View.VISIBLE) return;
-                try {
-                    if (v.handleGeneric((MotionEvent) p.args[0])) p.setResult(true);
-                } catch (Throwable t) {
-                    log("lock screen scroll failed: " + t);
-                }
-            }
-        };
-        n += hookOn(win, "dispatchGenericMotionEvent", generic, MotionEvent.class);
-
-        SysUi.note("keyguard hooks: " + n);
     }
 
-    private static Field lockTimeoutField;
-    private static long stockLockTimeout = Long.MIN_VALUE;
-    private static boolean timeoutFailed;
+    public static void onKeyguardGoingAwayChanged(Object controller, boolean away) {
+        stateController = controller;
+        try {
+            PasswordView pv = password;
+            if (away) SysUi.main.post(() -> {
+                setGoingAway(true);
+                if (pv != null) SysUi.main.postDelayed(() -> {
+                    if (goingAway && pv.getVisibility() == View.VISIBLE) pv.goingAway(true);
+                }, 500);
+                if (!unlockTransitionHooked) runAfterUnlock();
+            });
+            else SysUi.main.postDelayed(() -> {
+                if (!showing) return;
+                setGoingAway(false);
+                if (pv != null) pv.goingAway(false);
+            }, 400);
+        } catch (Throwable t) {
+            log("keyguard going away failed: " + t);
+        }
+    }
 
-    private static void applyLockTimeout(Object ctl) throws Exception {
-        if (lockTimeoutField == null) {
-            for (Class<?> c = ctl.getClass(); c != null && lockTimeoutField == null; c = c.getSuperclass()) {
-                try {
-                    lockTimeoutField = c.getDeclaredField("mLockScreenDisplayTimeout");
-                } catch (NoSuchFieldException ignored) {
+    public static void setViewManager(Object vm) {
+        viewManager = vm;
+    }
+
+    public static void onViewManagerUpdate(Object vm, boolean primaryBouncerShowing) {
+        try {
+            viewManager = vm;
+            boolean b = primaryBouncerShowing;
+            if (b != bouncer) {
+                log("password screen " + (b ? "shown" : "hidden"));
+                bouncer = b;
+                if (!b && goingAway && android.os.SystemClock.uptimeMillis() - lockOpenAt < 3000) {
+                    PasswordView pv = password;
+                    long wait = 0;
+                    if (pwCovering && pv != null && pv.slideStartedAt > 0)
+                        wait = Math.max(0, pv.slideStartedAt + PasswordView.SLIDE_MS * 6 / 10 - android.os.SystemClock.uptimeMillis());
+                    SysUi.main.postDelayed(() -> SysUi.callLauncher("bouncer_gone", null), wait);
+                }
+                if (b) {
+                    seen = "";
+                    SysUi.main.postDelayed(KeyguardHook::flushPending, 700);
+                } else {
+                    resetTyped();
+                    SysUi.main.postDelayed(() -> {
+                        if (showing && !bouncer) cancelAfterUnlock();
+                    }, 500);
                 }
             }
-            if (lockTimeoutField == null) throw new NoSuchFieldException("mLockScreenDisplayTimeout");
-            lockTimeoutField.setAccessible(true);
+            update();
+        } catch (Throwable t) {
+            log("keyguard view manager update failed: " + t);
         }
-        long cur = lockTimeoutField.getLong(ctl);
-        if (stockLockTimeout == Long.MIN_VALUE) stockLockTimeout = cur;
+    }
+
+    public static void onUnlockAnimationController(Object ctl) {
+        unlockAnimation = ctl;
+    }
+
+    public static void onPasswordControllerAttached(Object ctl) {
+        passwordController = ctl;
+    }
+
+    public static void onPasswordControllerResume(Object ctl) {
+        passwordController = ctl;
+        SysUi.main.postDelayed(KeyguardHook::flushPending, 150);
+    }
+
+    public static void onPasswordError() {
+        PasswordView pv = password;
+        if (pv != null) SysUi.main.post(pv::shake);
+    }
+
+    public static long lockScreenTimeout(long stock) {
         int want = SysUi.lockTimeout;
-        long v = want == 0 ? stockLockTimeout : want < 0 ? -1L : want;
-        if (cur != v) lockTimeoutField.setLong(ctl, v);
+        if (want == 0) return stock;
+        return want < 0 ? -1L : want;
     }
 
-    private static int hookOn(Class<?> c, String name, XC_MethodHook hook, Class<?> arg) {
-        for (Class<?> k = c; k != null && k != Object.class; k = k.getSuperclass()) {
+    public static void onShadeWindowAttached(ViewGroup root) {
+        try {
+            attach(root);
+        } catch (Throwable t) {
+            log("lock screen attach failed: " + t);
+        }
+    }
+
+    public static Boolean dispatchShadeTouch(Object shade, MotionEvent e) {
+        if (shade != shadeWindow) return null;
+        View v = view != null && view.getVisibility() == View.VISIBLE ? view
+                : password != null && password.getVisibility() == View.VISIBLE ? password : null;
+        if (v == null) return null;
+        try {
+            return v.dispatchTouchEvent(e);
+        } catch (Throwable t) {
+            log("lock screen touch failed: " + t);
+            return Boolean.TRUE;
+        }
+    }
+
+    public static Boolean dispatchShadeKey(Object shade, KeyEvent e) {
+        if (shade != shadeWindow) return null;
+        PasswordView pv = password;
+        if (pv != null && pv.getVisibility() == View.VISIBLE) {
             try {
-                Method m = k.getDeclaredMethod(name, arg);
-                XposedBridge.hookMethod(m, hook);
-                return 1;
-            } catch (NoSuchMethodException ignored) {
+                return passwordKey(e) ? Boolean.TRUE : null;
             } catch (Throwable t) {
-                log("hook " + name + " failed: " + t);
-                return 0;
+                log("password key failed: " + t);
+                return null;
             }
         }
-        return 0;
+        KeyguardView v = view;
+        if (v == null || v.getVisibility() != View.VISIBLE) {
+            if (covering && showing && passwordLock() && typeAhead(e)) return Boolean.TRUE;
+            return null;
+        }
+        try {
+            return v.handleKey(e) ? Boolean.TRUE : null;
+        } catch (Throwable t) {
+            log("lock screen key failed: " + t);
+            return null;
+        }
+    }
+
+    public static Boolean dispatchShadeGeneric(Object shade, MotionEvent e) {
+        if (shade != shadeWindow) return null;
+        KeyguardView v = view;
+        if (v == null || v.getVisibility() != View.VISIBLE) return null;
+        try {
+            return v.handleGeneric(e) ? Boolean.TRUE : null;
+        } catch (Throwable t) {
+            log("lock screen scroll failed: " + t);
+            return null;
+        }
+    }
+
+    public static float overrideSurfaceBehindAmount(float amount) {
+        if (!on || !goingAway) return amount;
+        try {
+            setField(unlockAnimation, "surfaceBehindAlpha", 1f);
+        } catch (Throwable ignored) {
+        }
+        return 1f;
+    }
+
+    public static float overrideWallpaperAppearAmount(float amount) {
+        return on && goingAway ? 1f : amount;
+    }
+
+    public static void onStartSurfaceBehindRemoteAnimation(Object ctl) {
+        unlockAnimation = ctl;
+        PasswordView pv = password;
+        if (on && pv != null) SysUi.main.post(() -> {
+            if (pv.getVisibility() == View.VISIBLE) pv.goingAway(true);
+        });
+    }
+
+    public static void onCannedUnlockAnimation(Object ctl) {
+        if (!on || !goingAway) return;
+        if (pwCovering) SysUi.main.postDelayed(() -> endAnimators(ctl), PasswordView.FADE_MS + 20);
+        else if (android.os.SystemClock.uptimeMillis() - lockOpenAt < 1500)
+            SysUi.main.post(() -> endAnimators(ctl));
     }
 
     private static final android.graphics.Rect EMPTY = new android.graphics.Rect();

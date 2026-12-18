@@ -38,7 +38,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import com.bb10.launcher.R;
+import com.bb10.launcher.sysui.R;
 import com.bb10.launcher.ui.StatusBarView;
 import com.bb10.launcher.ui.Ui;
 
@@ -777,7 +777,7 @@ final class KeyguardView extends FrameLayout {
     }
 
     private static String openToken() {
-        android.os.Bundle b = SplashHook.callLauncher("open_token", null);
+        android.os.Bundle b = SysUi.callLauncher("open_token", null);
         return b == null ? null : b.getString("token");
     }
 
