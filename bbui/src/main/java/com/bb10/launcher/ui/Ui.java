@@ -15,7 +15,6 @@ import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.widget.TextView;
 
-import com.bb10.launcher.RootShell;
 
 import java.io.File;
 
@@ -307,7 +306,7 @@ public final class Ui {
             Object sbm = c.getSystemService("statusbar");
             sbm.getClass().getMethod("expandSettingsPanel").invoke(sbm);
         } catch (Throwable t) {
-            RootShell.execAsync(null, "cmd statusbar expand-settings");
+            android.util.Log.w("BB10Ui", "expandSettingsPanel unavailable: " + t);
         }
     }
 
@@ -317,7 +316,7 @@ public final class Ui {
             Object sbm = c.getSystemService("statusbar");
             sbm.getClass().getMethod("expandNotificationsPanel").invoke(sbm);
         } catch (Throwable t) {
-            RootShell.execAsync(null, "cmd statusbar expand-notifications");
+            android.util.Log.w("BB10Ui", "expandNotificationsPanel unavailable: " + t);
         }
     }
 

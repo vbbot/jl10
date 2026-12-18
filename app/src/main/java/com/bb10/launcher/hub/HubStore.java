@@ -472,7 +472,6 @@ public class HubStore {
             } catch (Throwable t) {
                 android.util.Log.i("BB10Hub", "message photo not readable: " + t);
             }
-            if (b == null) b = photoAsRoot(uri);
             if (b == null) return;
             android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(b.getWidth(), b.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
             android.graphics.Canvas c = new android.graphics.Canvas(out);
@@ -489,29 +488,6 @@ public class HubStore {
                 changed();
             });
         });
-    }
-
-    private android.graphics.Bitmap photoAsRoot(android.net.Uri uri) {
-        String u = uri.toString();
-        if (!"content".equals(uri.getScheme()) || u.indexOf('\'') >= 0 || !com.bb10.launcher.RootShell.knownAvailable()) return null;
-        java.io.File tmp = new java.io.File(ctx.getCacheDir(), "photo-" + Integer.toHexString(u.hashCode()) + ".tmp");
-        try {
-            com.bb10.launcher.RootShell.Result r = com.bb10.launcher.RootShell.exec(8000,
-                    "content read --uri '" + u + "' > '" + tmp.getPath() + "' && chmod 644 '" + tmp.getPath() + "'");
-            if (!r.ok || !tmp.exists() || tmp.length() == 0) return null;
-            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
-            o.inJustDecodeBounds = true;
-            android.graphics.BitmapFactory.decodeFile(tmp.getPath(), o);
-            int s = 1;
-            while (Math.max(o.outWidth, o.outHeight) / (s * 2) >= 240) s *= 2;
-            o = new android.graphics.BitmapFactory.Options();
-            o.inSampleSize = s;
-            return android.graphics.BitmapFactory.decodeFile(tmp.getPath(), o);
-        } catch (Throwable t) {
-            return null;
-        } finally {
-            com.bb10.launcher.RootShell.exec(3000, "rm -f '" + tmp.getPath() + "'");
-        }
     }
 
     private final java.util.Set<String> bannered = java.util.Collections.synchronizedSet(new java.util.LinkedHashSet<>());

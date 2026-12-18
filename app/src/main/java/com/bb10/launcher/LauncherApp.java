@@ -126,7 +126,6 @@ public class LauncherApp extends Application {
         prefs = new Prefs(this);
         boolean earlierInstall = prefs.sp.contains("layout_version");
         if (earlierInstall && !prefs.sp.contains("setup_opened")) prefs.sp.edit().putBoolean("setup_opened", true).apply();
-        RootShell.held = !prefs.sp.getBoolean("setup_opened", false);
         if (CrashGuard.crashLooping(this)) {
             prefs.sp.edit().putBoolean(Prefs.SYSUI_STATUSBAR, false).putBoolean(Prefs.SYSUI_SHADE, false)
                     .putBoolean(Prefs.SYSUI_VOLUME, false).putBoolean("sysui_keyguard", false)
@@ -154,9 +153,6 @@ public class LauncherApp extends Application {
             e.remove(Prefs.LOCKSCREEN);
             e.putInt("layout_version", 6).apply();
         }
-        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0 && !prefs.sp.contains("qs_module_installed"))
-            prefs.sp.edit().putBoolean("qs_module_installed", true).putLong("qs_module_stamp", 0).apply();
-        com.bb10.launcher.settings.SettingsTools.refreshModuleIfUpdated(this, prefs.sp);
         com.bb10.launcher.quickstep.ShellTransitions.debug = prefs.bool(Prefs.DEBUG, false);
         com.bb10.launcher.ui.StatusBarView.scale = prefs.scale(Prefs.STATUS_SCALE);
         icons = new IconProvider(this, prefs);
@@ -196,15 +192,6 @@ public class LauncherApp extends Application {
                 });
         applyHeadsUp();
         syncSysUi();
-        applyLockSettings(undoOldLock);
-    }
-
-    public void applyLockSettings(boolean changed) {
-        android.app.KeyguardManager km = getSystemService(android.app.KeyguardManager.class);
-        if (km == null || km.isDeviceSecure()) return;
-        boolean bb10 = false;
-        if (!bb10 && !changed) return;
-        RootShell.execAsync(null, "locksettings set-disabled " + (bb10 ? "true" : "false"));
     }
 
     private static final String HEADS_UP = "heads_up_notifications_enabled";
@@ -215,7 +202,6 @@ public class LauncherApp extends Application {
             com.bb10.launcher.quickstep.ShellTransitions.debug = prefs.bool(Prefs.DEBUG, false);
             syncSysUi();
         }
-        if (Prefs.SYSUI_KEYGUARD.equals(key) || Prefs.PW_AUTO.equals(key) || Prefs.HUB_THEME.equals(key) || Prefs.LOCK_MUSIC_TINT.equals(key) || Prefs.LOCK_COLUMN.equals(key)) applyLockSettings(true);
         if (Prefs.STATUS_SCALE.equals(key)) com.bb10.launcher.ui.StatusBarView.scale = prefs.scale(Prefs.STATUS_SCALE);
         if (Prefs.SYSUI_STATUSBAR.equals(key) || Prefs.SYSUI_SHADE.equals(key) || Prefs.PULL_ANDROID.equals(key) || Prefs.NET_SPEED.equals(key) || Prefs.ALARM_ICON.equals(key) || Prefs.CLOCK_SECONDS.equals(key) || Prefs.QS_BRIGHTNESS.equals(key) || Prefs.BATTERY_PERCENT.equals(key) || Prefs.NOTIF_ICONS.equals(key) || Prefs.CLOCK_24.equals(key) || Prefs.BB_LOGO.equals(key) || Prefs.BB_CARRIER.equals(key) || Prefs.QS_TILES.equals(key) || Prefs.SYSUI_VOLUME.equals(key) || Prefs.SYSUI_KEYGUARD.equals(key) || Prefs.PW_AUTO.equals(key) || Prefs.HUB_THEME.equals(key) || Prefs.LOCK_MUSIC_TINT.equals(key) || Prefs.LOCK_COLUMN.equals(key) || Prefs.LOCK_CAMERA.equals(key)
                 || Prefs.LOCK_TIMEOUT.equals(key) || Prefs.LOCK_SCALE.equals(key) || Prefs.STATUS_SCALE.equals(key) || Prefs.HIDE_STATUS_APPS.equals(key))
@@ -265,13 +251,11 @@ public class LauncherApp extends Application {
                 {"bb10_status_scale", num(prefs.scale(Prefs.STATUS_SCALE))},
                 {com.bb10.launcher.sysui.NoStatusBar.KEY, prefs.bool(Prefs.HIDE_STATUS_APPS, false) ? "1" : "0"},
         };
-        java.util.List<String> cmds = new java.util.ArrayList<>();
         for (String[] k : keys) {
             if (!k[1].equals(android.provider.Settings.Global.getString(getContentResolver(), k[0]))) {
-                cmds.add("settings put global " + k[0] + " '" + k[1] + "'");
+                android.provider.Settings.Global.putString(getContentResolver(), k[0], k[1]);
             }
         }
-        if (!cmds.isEmpty()) RootShell.execAsync(null, cmds.toArray(new String[0]));
     }
 
     private void addNewTiles() {
@@ -309,7 +293,7 @@ public class LauncherApp extends Application {
             if (headsUpTries == 4) android.util.Log.w("JL10", "heads-up keeps being turned back on; leaving it for now");
             return;
         }
-        RootShell.execAsync(null, "settings put global " + HEADS_UP + " " + want);
+        android.provider.Settings.Global.putInt(getContentResolver(), HEADS_UP, want);
     }
 
     private long headsUpWindow;

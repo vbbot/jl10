@@ -40,7 +40,6 @@ import com.bb10.launcher.LauncherActivity;
 import com.bb10.launcher.LauncherApp;
 import com.bb10.launcher.Prefs;
 import com.bb10.launcher.R;
-import com.bb10.launcher.RootShell;
 import com.bb10.launcher.hub.HubStore;
 import com.bb10.launcher.settings.SettingsActivity;
 import com.bb10.launcher.ui.ActionMenu;
@@ -166,14 +165,11 @@ public class GestureService extends AccessibilityService implements SharedPrefer
                 if (d instanceof android.graphics.drawable.BitmapDrawable) b = ((android.graphics.drawable.BitmapDrawable) d).getBitmap();
             } catch (Throwable ignored) {
             }
-            if (b == null && (app.prefs.sp.getBoolean("qs_module_installed", false) || com.bb10.launcher.RootShell.knownAvailable())) {
-                java.io.File out = new java.io.File(ctx.getCacheDir(), "homewall");
-                String o = out.getAbsolutePath(), dir = ctx.getCacheDir().getAbsolutePath();
-                com.bb10.launcher.RootShell.Result r = com.bb10.launcher.RootShell.exec(4000,
-                        "cp /data/system/users/0/wallpaper '" + o + "' && chmod 644 '" + o + "'",
-                        "chown $(stat -c %u:%g '" + dir + "') '" + o + "' 2>/dev/null; chcon $(stat -c %C '" + dir + "') '" + o + "' 2>/dev/null; true");
-                if (r.ok && out.exists()) b = android.graphics.BitmapFactory.decodeFile(o);
-                out.delete();
+            if (b == null) {
+                try (android.os.ParcelFileDescriptor pfd = android.app.WallpaperManager.getInstance(ctx).getWallpaperFile(android.app.WallpaperManager.FLAG_SYSTEM)) {
+                    if (pfd != null) b = android.graphics.BitmapFactory.decodeFileDescriptor(pfd.getFileDescriptor());
+                } catch (Throwable ignored) {
+                }
             }
             Bitmap fit = b == null ? null : fitScreen(ctx, b);
             if (GDEBUG) android.util.Log.d("JL10Gest", "home wallpaper: " + (fit == null ? "none" : fit.getWidth() + "x" + fit.getHeight()));

@@ -261,10 +261,6 @@ public class LauncherActivity extends Activity implements PagerView.Listener, Ap
                     }).show();
             return;
         }
-        if (!prefs.sp.getBoolean("setup_opened", false)
-                || prefs.sp.getBoolean(com.bb10.launcher.settings.SetupWizardActivity.PREF_AFTER_REBOOT, false)) {
-            h.postDelayed(() -> com.bb10.launcher.settings.SetupWizardActivity.open(getApplicationContext()), 600);
-        }
     }
 
     @Override
@@ -2942,11 +2938,7 @@ public class LauncherActivity extends Activity implements PagerView.Listener, Ap
     }
 
     public void requestNotificationAccess() {
-        String cn = getPackageName() + "/" + HubListenerService.class.getName();
-        RootShell.execAsync(r -> {
-            if (!r.ok) startSafe(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
-            else h.postDelayed(() -> hubPage.refresh(), 800);
-        }, "cmd notification allow_listener " + cn);
+        startSafe(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
     }
 
     public void renameFolder(GridItem folder, Runnable after) {

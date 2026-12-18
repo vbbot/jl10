@@ -1,0 +1,65 @@
+//
+// SPDX-FileCopyrightText: JL10 contributors
+// SPDX-License-Identifier: WTFPL (bundled jars keep their own licenses)
+//
+// Maven artifacts vendored for the Soong build:
+//  - okhttp 4.12.0, okio 3.6.0        Apache-2.0
+//  - android-mail 1.6.7, android-activation 1.6.7   CDDL-1.1 / GPL-2.0-only WITH Classpath-exception-2.0
+//  - hiddenapibypass 6.1              Apache-2.0
+//
+
+java_import {
+    name: "jl10-okio",
+    jars: ["okio-jvm-3.6.0.jar"],
+    sdk_version: "current",
+    static_libs: ["kotlin-stdlib"],
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+}
+
+java_import {
+    name: "jl10-okhttp",
+    jars: ["okhttp-4.12.0.jar"],
+    sdk_version: "current",
+    static_libs: [
+        "jl10-okio",
+        "kotlin-stdlib",
+    ],
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+}
+
+java_import {
+    name: "jl10-android-activation",
+    jars: ["android-activation-1.6.7.jar"],
+    sdk_version: "current",
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+}
+
+java_import {
+    name: "jl10-android-mail",
+    jars: ["android-mail-1.6.7.jar"],
+    sdk_version: "current",
+    static_libs: ["jl10-android-activation"],
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+}
+
+android_library_import {
+    name: "jl10-hiddenapibypass",
+    aars: ["hiddenapibypass-6.1.aar"],
+    sdk_version: "current",
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+}

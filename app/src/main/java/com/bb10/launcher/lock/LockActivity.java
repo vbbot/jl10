@@ -616,13 +616,16 @@ public class LockActivity extends Activity {
             } catch (Throwable ignored) {
             }
             if (b == null) {
-                java.io.File out = new java.io.File(getCacheDir(), "lockwall");
-                String o = out.getAbsolutePath();
-                String dir = getCacheDir().getAbsolutePath();
-                com.bb10.launcher.RootShell.Result r = com.bb10.launcher.RootShell.exec(4000,
-                        "f=/data/system/users/0/wallpaper_lock; [ -s $f ] || f=/data/system/users/0/wallpaper; cp $f '" + o + "' && chmod 644 '" + o + "'",
-                        "chown $(stat -c %u:%g '" + dir + "') '" + o + "' 2>/dev/null; chcon $(stat -c %C '" + dir + "') '" + o + "' 2>/dev/null; true");
-                if (r.ok && out.exists()) b = android.graphics.BitmapFactory.decodeFile(o);
+                try (android.os.ParcelFileDescriptor pfd = android.app.WallpaperManager.getInstance(this).getWallpaperFile(android.app.WallpaperManager.FLAG_LOCK)) {
+                    if (pfd != null) b = android.graphics.BitmapFactory.decodeFileDescriptor(pfd.getFileDescriptor());
+                } catch (Throwable ignored) {
+                }
+            }
+            if (b == null) {
+                try (android.os.ParcelFileDescriptor pfd = android.app.WallpaperManager.getInstance(this).getWallpaperFile(android.app.WallpaperManager.FLAG_SYSTEM)) {
+                    if (pfd != null) b = android.graphics.BitmapFactory.decodeFileDescriptor(pfd.getFileDescriptor());
+                } catch (Throwable ignored) {
+                }
             }
             android.graphics.Bitmap fb = b;
             if (fb != null) runOnUiThread(() -> {

@@ -1,0 +1,134 @@
+//
+// SPDX-FileCopyrightText: JL10 contributors
+// SPDX-License-Identifier: WTFPL
+//
+// Soong port of the Gradle project. The launcher is a privileged platform
+// app signed with the build's platform certificate (OEM platform key on the
+// bb10 Q25 build).
+//
+
+java_library {
+    name: "jl10-xposed-stubs",
+    srcs: ["xposed-stubs/src/main/java/**/*.java"],
+    sdk_version: "current",
+}
+
+// bb10-ui-kit: Jetpack Compose BB10 design system, CC BY-NC 4.0.
+android_library {
+    name: "jl10-bb10-ui-kit",
+    manifest: "bb10-ui-kit/src/main/AndroidManifest.xml",
+    srcs: [
+        "bb10-ui-kit/src/main/kotlin/**/*.kt",
+    ],
+    resource_dirs: ["bb10-ui-kit/src/main/res"],
+    static_libs: [
+        "androidx.annotation_annotation",
+        "androidx.compose.animation_animation",
+        "androidx.compose.foundation_foundation",
+        "androidx.compose.runtime_runtime",
+        "androidx.compose.ui_ui",
+        "androidx.activity_activity-compose",
+        "kotlinx_coroutines_android",
+    ],
+    kotlincflags: ["-Xjvm-default=all"],
+}
+
+// bbui: legacy BB10 views, Ui helper, fonts.
+android_library {
+    name: "jl10-bbui",
+    manifest: "bbui/src/main/AndroidManifest.xml",
+    srcs: [
+        "bbui/src/main/java/**/*.java",
+    ],
+    asset_dirs: ["bbui/src/main/assets"],
+}
+
+// bbkit: Compose helpers over bb10-ui-kit and bbui.
+android_library {
+    name: "jl10-bbkit",
+    manifest: "bbkit/src/main/AndroidManifest.xml",
+    srcs: [
+        "bbkit/src/main/kotlin/**/*.kt",
+    ],
+    static_libs: [
+        "jl10-bb10-ui-kit",
+        "jl10-bbui",
+        "androidx.activity_activity",
+        "androidx.activity_activity-compose",
+        "androidx.lifecycle_lifecycle-runtime",
+        "androidx.lifecycle_lifecycle-runtime-ktx",
+        "androidx.lifecycle_lifecycle-viewmodel",
+        "androidx.savedstate_savedstate",
+        "androidx.savedstate_savedstate-ktx",
+        "androidx.compose.animation_animation",
+        "androidx.compose.foundation_foundation",
+        "androidx.compose.runtime_runtime",
+        "androidx.compose.ui_ui",
+        "kotlinx_coroutines_android",
+    ],
+    kotlincflags: ["-Xjvm-default=all"],
+}
+
+android_app {
+    name: "JL10",
+    manifest: "app/src/main/AndroidManifest.xml",
+    srcs: [
+        "app/src/main/java/**/*.java",
+        "app/src/main/java/**/*.kt",
+    ],
+    resource_dirs: ["app/src/main/res"],
+    asset_dirs: ["app/src/main/assets"],
+    java_resource_dirs: ["app/src/main/resources"],
+
+    static_libs: [
+        "jl10-bb10-ui-kit",
+        "jl10-bbkit",
+        "jl10-bbui",
+        "jl10-android-mail",
+        "jl10-android-activation",
+        "jl10-okhttp",
+        "jl10-okio",
+        "jl10-hiddenapibypass",
+        "androidx.activity_activity",
+        "androidx.activity_activity-compose",
+        "androidx.annotation_annotation",
+        "androidx.core_core",
+        "androidx.lifecycle_lifecycle-runtime",
+        "androidx.lifecycle_lifecycle-runtime-ktx",
+        "androidx.lifecycle_lifecycle-viewmodel",
+        "androidx.savedstate_savedstate",
+        "androidx.savedstate_savedstate-ktx",
+        "androidx.compose.animation_animation",
+        "androidx.compose.foundation_foundation",
+        "androidx.compose.runtime_runtime",
+        "androidx.compose.ui_ui",
+        "kotlinx_coroutines_android",
+    ],
+    libs: ["jl10-xposed-stubs"],
+
+    platform_apis: true,
+    privileged: true,
+    system_ext_specific: true,
+    certificate: "platform",
+    min_sdk_version: "30",
+    target_sdk_version: "34",
+
+    privapp_allowlist: "app/privapp-permissions-com.bb10.launcher.xml",
+    required: ["jl10-default-permissions"],
+
+    optimize: {
+        enabled: false,
+    },
+
+    kotlincflags: ["-Xjvm-default=all"],
+}
+
+// Runtime permissions granted without user interaction (DefaultPermissionGrantPolicy
+// reads /system_ext/etc/default-permissions).
+prebuilt_etc {
+    name: "jl10-default-permissions",
+    src: "app/default-permissions-com.bb10.launcher.xml",
+    sub_dir: "default-permissions",
+    system_ext_specific: true,
+    filename_from_src: true,
+}

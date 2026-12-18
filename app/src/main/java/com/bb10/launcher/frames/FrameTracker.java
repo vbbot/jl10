@@ -17,7 +17,6 @@ import android.view.inputmethod.InputMethodManager;
 
 import com.bb10.launcher.LauncherApp;
 import com.bb10.launcher.Prefs;
-import com.bb10.launcher.RootShell;
 import com.bb10.launcher.gesture.GestureService;
 import com.bb10.launcher.quickstep.Tasks;
 
@@ -296,9 +295,13 @@ public class FrameTracker {
 
     private void stopApp(String pkg) {
         if (prefs.bool(Prefs.FRAMES_KILL, false)) {
-            RootShell.execAsync(r -> {
-                if (!r.ok) killBackground(pkg);
-            }, "am force-stop " + pkg);
+            try {
+                android.app.ActivityManager am = ctx.getSystemService(android.app.ActivityManager.class);
+                if (am != null) am.forceStopPackage(pkg);
+                else killBackground(pkg);
+            } catch (Throwable t) {
+                killBackground(pkg);
+            }
             return;
         }
         LauncherApp.get().bg.execute(() -> {

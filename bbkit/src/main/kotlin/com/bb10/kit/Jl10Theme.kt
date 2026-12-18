@@ -19,7 +19,6 @@ import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import com.bb10.launcher.RootShell
 import com.bb10.launcher.ui.Ui
 import duc1607.bb10.designsystem.components.Bb10LinkItem
 import duc1607.bb10.designsystem.icons.Bb10Icons
@@ -41,11 +40,7 @@ object Jl10 {
 
     fun saveScale(c: Context, v: Float) {
         val s = String.format(java.util.Locale.US, "%.2f", v)
-        try {
-            Settings.Global.putString(c.contentResolver, SCALE_KEY, s)
-        } catch (e: SecurityException) {
-            RootShell.execAsync(null, "settings put global $SCALE_KEY $s")
-        }
+        Settings.Global.putString(c.contentResolver, SCALE_KEY, s)
     }
 
     fun openDisplaySettings(c: Context) {

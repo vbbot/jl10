@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Runtime permissions granted to JL10 at first boot
+     (/system_ext/etc/default-permissions).
+-->
+<exceptions>
+    <exception package="com.bb10.launcher">
+        <permission name="android.permission.CALL_PHONE" fixed="false" />
+        <permission name="android.permission.POST_NOTIFICATIONS" fixed="false" />
+        <permission name="android.permission.READ_CALENDAR" fixed="false" />
+        <permission name="android.permission.READ_CALL_LOG" fixed="false" />
+        <permission name="android.permission.READ_CONTACTS" fixed="false" />
+        <permission name="android.permission.READ_PHONE_STATE" fixed="false" />
+        <permission name="android.permission.WRITE_CALENDAR" fixed="false" />
+        <permission name="android.permission.WRITE_CALL_LOG" fixed="false" />
+        <permission name="android.permission.WRITE_CONTACTS" fixed="false" />
+    </exception>
+</exceptions>
