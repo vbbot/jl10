@@ -233,6 +233,8 @@ final class KeyguardView extends FrameLayout {
 
     void onShown() {
         unlocking = false;
+        cancelStockFade();
+        setAlpha(1f);
         scrolled = 0;
         removeCallbacks(unlockTimeout);
         if (dissolveAnim != null) dissolveAnim.cancel();
@@ -261,6 +263,8 @@ final class KeyguardView extends FrameLayout {
     }
 
     void onHidden() {
+        cancelStockFade();
+        setAlpha(1f);
         icons.clear();
         lastSig = null;
         bedside.dismissNow();
@@ -1506,7 +1510,9 @@ final class KeyguardView extends FrameLayout {
     private float touchX = Float.NaN;
     private final Matrix fadeMatrix = new Matrix();
     private android.animation.ValueAnimator dissolveAnim;
+    private android.animation.ValueAnimator stockFadeAnim;
     private boolean unlocking;
+    private boolean stockFading;
     private float downX, downY;
     private boolean dragging;
     private VelocityTracker vt;
@@ -1856,6 +1862,7 @@ final class KeyguardView extends FrameLayout {
     private boolean reveal;
 
     private boolean track(MotionEvent e) {
+        if (stockFading) return true;
         float H = Math.max(1, getHeight()), W = Math.max(1, getWidth());
         if (vt != null) vt.addMovement(e);
         switch (e.getActionMasked()) {
@@ -1963,6 +1970,8 @@ final class KeyguardView extends FrameLayout {
     };
 
     void onScreenOff() {
+        cancelStockFade();
+        setAlpha(1f);
         if (dissolveAnim != null) dissolveAnim.cancel();
         removeCallbacks(scrollReset);
         removeCallbacks(unlockTimeout);
@@ -2008,8 +2017,41 @@ final class KeyguardView extends FrameLayout {
         unlock(false);
     }
 
+    boolean isUnlocking() {
+        return unlocking || reveal || asked;
+    }
+
+    void stockUnlock() {
+        if (stockFading || unlocking || getVisibility() != VISIBLE) return;
+        stockFading = true;
+        removeCallbacks(unlockTimeout);
+        removeCallbacks(revealFallback);
+        float a0 = getAlpha();
+        if (a0 <= 0f) return;
+        if (stockFadeAnim != null) stockFadeAnim.cancel();
+        stockFadeAnim = android.animation.ValueAnimator.ofFloat(a0, 0f);
+        stockFadeAnim.setDuration(200);
+        stockFadeAnim.setInterpolator(new android.view.animation.LinearInterpolator());
+        stockFadeAnim.addUpdateListener(a -> setAlpha((float) a.getAnimatedValue()));
+        stockFadeAnim.start();
+    }
+
+    void cancelStockUnlock() {
+        if (!stockFading) return;
+        cancelStockFade();
+        setAlpha(1f);
+    }
+
+    private void cancelStockFade() {
+        stockFading = false;
+        if (stockFadeAnim != null) {
+            stockFadeAnim.cancel();
+            stockFadeAnim = null;
+        }
+    }
+
     void unlock(boolean fromKey) {
-        if (unlocking) return;
+        if (unlocking || stockFading) return;
         long ms = fromKey && dissolve < 0.05f ? KEY_UNLOCK_MS : 220;
         if (ms == KEY_UNLOCK_MS) touchX = Float.NaN;
         unlocking = true;
@@ -2081,6 +2123,7 @@ final class KeyguardView extends FrameLayout {
 
     boolean handleKey(KeyEvent e) {
         pokeActivity();
+        if (stockFading) return true;
         int code = e.getKeyCode();
         switch (code) {
             case KeyEvent.KEYCODE_SPACE:
@@ -2118,7 +2161,7 @@ final class KeyguardView extends FrameLayout {
             d = Math.abs(e.getY()) / 3f;
         }
         if (d <= 0) return false;
-        if (unlocking) return true;
+        if (unlocking || stockFading) return true;
         scrolled += d;
         setDissolve(Math.min(1f, scrolled / 2f) * 0.35f);
         removeCallbacks(scrollReset);

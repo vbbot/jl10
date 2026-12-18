@@ -36,6 +36,7 @@ public final class KeyguardHook {
     private static final List<View> stockBouncer = new ArrayList<>();
     private static final String[] BOUNCER_IDS = {"keyguard_security_container", "keyguard_message_area_container"};
     private static volatile boolean pwCovering;
+    private static volatile boolean stockUnlock;
 
     private KeyguardHook() {}
 
@@ -50,10 +51,12 @@ public final class KeyguardHook {
             if (!s) {
                 resetTyped();
                 runAfterUnlock();
+                stockUnlock = false;
                 SysUi.main.postDelayed(() -> {
                     if (!showing) setGoingAway(false);
                 }, 400);
             } else {
+                stockUnlock = false;
                 SysUi.main.post(() -> setGoingAway(false));
             }
             update();
@@ -67,17 +70,29 @@ public final class KeyguardHook {
         try {
             PasswordView pv = password;
             if (away) SysUi.main.post(() -> {
+                if (!goingAway) {
+                    KeyguardView v = view;
+                    boolean stock = on && !pwCovering && v != null
+                            && v.getVisibility() == View.VISIBLE && !v.isUnlocking();
+                    stockUnlock = stock;
+                    if (stock) v.stockUnlock();
+                }
                 setGoingAway(true);
                 if (pv != null) SysUi.main.postDelayed(() -> {
                     if (goingAway && pv.getVisibility() == View.VISIBLE) pv.goingAway(true);
                 }, 500);
                 if (!unlockTransitionHooked) runAfterUnlock();
             });
-            else SysUi.main.postDelayed(() -> {
-                if (!showing) return;
-                setGoingAway(false);
-                if (pv != null) pv.goingAway(false);
-            }, 400);
+            else {
+                SysUi.main.post(() -> {
+                    if (showing && stockUnlock) setGoingAway(false);
+                });
+                SysUi.main.postDelayed(() -> {
+                    if (!showing) return;
+                    setGoingAway(false);
+                    if (pv != null) pv.goingAway(false);
+                }, 400);
+            }
         } catch (Throwable t) {
             log("keyguard going away failed: " + t);
         }
@@ -199,7 +214,7 @@ public final class KeyguardHook {
     }
 
     public static float overrideSurfaceBehindAmount(float amount) {
-        if (!on || !goingAway) return amount;
+        if (!on || !goingAway || stockUnlock) return amount;
         try {
             setField(unlockAnimation, "surfaceBehindAlpha", 1f);
         } catch (Throwable ignored) {
@@ -208,7 +223,7 @@ public final class KeyguardHook {
     }
 
     public static float overrideWallpaperAppearAmount(float amount) {
-        return on && goingAway ? 1f : amount;
+        return on && goingAway && !stockUnlock ? 1f : amount;
     }
 
     public static void onStartSurfaceBehindRemoteAnimation(Object ctl) {
@@ -220,7 +235,7 @@ public final class KeyguardHook {
     }
 
     public static void onCannedUnlockAnimation(Object ctl) {
-        if (!on || !goingAway) return;
+        if (!on || !goingAway || stockUnlock) return;
         if (pwCovering) SysUi.main.postDelayed(() -> endAnimators(ctl), PasswordView.FADE_MS + 20);
         else if (android.os.SystemClock.uptimeMillis() - lockOpenAt < 1500)
             SysUi.main.post(() -> endAnimators(ctl));
@@ -676,6 +691,11 @@ public final class KeyguardHook {
 
     private static void setGoingAway(boolean away) {
         if (goingAway == away) return;
+        if (!away) {
+            stockUnlock = false;
+            KeyguardView v = view;
+            if (v != null) v.cancelStockUnlock();
+        }
         goingAway = away && on;
         if (goingAway && shadeWindow != null) {
             for (String name : EXIT_IDS) {
