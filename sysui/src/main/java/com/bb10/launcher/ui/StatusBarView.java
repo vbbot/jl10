@@ -59,6 +59,7 @@ public class StatusBarView extends View {
     private final android.graphics.Rect tb = new android.graphics.Rect();
     private final Handler h = new Handler(Looper.myLooper() != null ? Looper.myLooper() : Looper.getMainLooper());
     private final Map<String, Drawable> glyphCache = new HashMap<>();
+    private final DoubleTapSleep doubleTap;
     private final Drawable alarm, logo;
     private int battery = -1;
     private boolean charging;
@@ -291,6 +292,7 @@ public class StatusBarView extends View {
 
     public StatusBarView(Context c) {
         super(c);
+        doubleTap = new DoubleTapSleep(c);
         alarm = Ui.glyph(c, R.drawable.ic_alarm_solid, Ui.TEXT);
         logo = Ui.glyph(c, R.drawable.bb_logo, Ui.TEXT);
     }
@@ -885,13 +887,22 @@ public class StatusBarView extends View {
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 downY = e.getY();
+                doubleTap.onDown(e);
                 return true;
             case MotionEvent.ACTION_MOVE:
+                doubleTap.onMove(e);
                 if (e.getY() - downY > Ui.dp(10)) {
                     downY = Float.MAX_VALUE;
+                    doubleTap.cancel();
                     if (pullOpensNotifications) Ui.expandNotifications(getContext());
                     else Ui.expandQuickSettings(getContext());
                 }
+                return true;
+            case MotionEvent.ACTION_UP:
+                doubleTap.onUp(e);
+                return true;
+            case MotionEvent.ACTION_CANCEL:
+                doubleTap.cancel();
                 return true;
         }
         return true;

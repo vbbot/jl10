@@ -45,6 +45,7 @@ import android.widget.SeekBar;
 import android.widget.TextView;
 
 import com.bb10.launcher.sysui.R;
+import com.bb10.launcher.ui.DoubleTapSleep;
 import com.bb10.launcher.ui.StatusBarView;
 import com.bb10.launcher.ui.Ui;
 
@@ -71,6 +72,7 @@ final class ShadePanel extends FrameLayout {
     private final SeekBar brightness;
     private View brightnessRow;
     private final StatusBarView bar;
+    private final DoubleTapSleep doubleTap;
     private final int slop, statusH;
     private final List<TileView> tileViews = new ArrayList<>();
     private final Map<String, Drawable> bbIcons = new HashMap<>();
@@ -142,6 +144,7 @@ final class ShadePanel extends FrameLayout {
     private ShadePanel(Context c) {
         super(c);
         wm = c.getSystemService(WindowManager.class);
+        doubleTap = new DoubleTapSleep(c);
         slop = ViewConfiguration.get(c).getScaledTouchSlop();
         float S = Ui.S();
         int sbId = Resourcesystem("status_bar_height");
@@ -879,12 +882,14 @@ final class ShadePanel extends FrameLayout {
                 downX = e.getRawX();
                 downY = e.getRawY();
                 sbDragging = false;
+                doubleTap.onDown(e);
                 if (vt != null) vt.recycle();
                 vt = VelocityTracker.obtain();
                 vt.addMovement(e);
                 break;
             case MotionEvent.ACTION_MOVE: {
                 if (vt != null) vt.addMovement(e);
+                doubleTap.onMove(e);
                 float dy = e.getRawY() - downY;
                 if (!sbDragging && dy > slop) {
                     sbDragging = true;
@@ -898,6 +903,8 @@ final class ShadePanel extends FrameLayout {
             }
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL: {
+                boolean cancel = e.getActionMasked() == MotionEvent.ACTION_CANCEL;
+                if (cancel) doubleTap.cancel();
                 if (vt != null) {
                     vt.addMovement(e);
                     vt.computeCurrentVelocity(1000);
@@ -907,7 +914,11 @@ final class ShadePanel extends FrameLayout {
                     vt.recycle();
                     vt = null;
                 }
-                if (!sbDragging) break;
+                if (!sbDragging) {
+                    if (!cancel) doubleTap.onUp(e);
+                    break;
+                }
+                doubleTap.cancel();
                 sbDragging = false;
                 settle(vy);
                 break;
